@@ -1,0 +1,20 @@
+source: Roboflow Universe
+projet: joseph-nelson/hard-hat-workers
+version: 2
+nom_version: raw_75-25_trainTestSplit
+augmentation: aucune
+url: https://universe.roboflow.com/joseph-nelson/hard-hat-workers/dataset/2
+auteur_original: Northeastern University - China
+doi: 10.7910/DVN/7CBGOS
+licence: Public Domain
+date_export_roboflow: 2023-01-27
+date_telechargement: 2026-10-21
+fichier: Hard Hat Workers.v2-raw_75-25_traintestsplit.yolov8.zip
+sha256: aaa4fbe2091a630d970f09866e75a905a95a9df071dc6b1fe9054d87af887d50
+nombre_images_annonce: 7041
+nombre_images_recu: 7035
+classes_origine: [head, helmet, person]
+correspondance:
+  head: tete sans casque
+  helmet: tete avec casque
+  person: non utilisee
