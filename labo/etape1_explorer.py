@@ -1,52 +1,35 @@
 from pathlib import Path
-from collections import Counter
-from PIL import Image
 
 dossier = Path("donnees/roboflow_v2")
-classes = ["head", "helmet", "person"]
+classes = {"0": "head", "1": "helmet", "2": "person"}
+boites = {"head": 0, "helmet": 0, "person": 0}
 
 nb_images = 0
-nb_boites = Counter()
 images_sans_tete = 0
-largeurs_tetes = []
-tailles_images = Counter()
 
 for partie in ["train", "test"]:
-    for etiquette in sorted((dossier / partie / "labels").glob("*.txt")):
-        image = Image.open(dossier / partie / "images" / (etiquette.stem + ".jpg"))
-        largeur_image, hauteur_image = image.size
-        tailles_images[image.size] += 1
+    for fichier in (dossier / partie / "labels").glob("*.txt"):
         nb_images += 1
+        contient_une_tete = False
 
-        tetes = 0
-        for ligne in etiquette.read_text().splitlines():
-            classe, x, y, l, h = ligne.split()
-            nom = classes[int(classe)]
-            nb_boites[nom] += 1
-            if nom != "person":
-                tetes += 1
-                largeurs_tetes.append(float(l) * largeur_image)
+        for ligne in fichier.read_text().splitlines():
+            numero_classe = ligne.split()[0]
+            nom = classes[numero_classe]
+            boites[nom] += 1
 
-        if tetes == 0:
+            if nom in ("head", "helmet"):
+                contient_une_tete = True
+
+        if not contient_une_tete:
             images_sans_tete += 1
 
-print("Images :", nb_images)
-print("Images sans tete :", images_sans_tete)
-print()
+print("Images analysées :", nb_images)
+print("Images sans tête annotée :", images_sans_tete)
 
-total_tetes = nb_boites["head"] + nb_boites["helmet"]
-for nom in classes:
-    print(f"{nom:7} : {nb_boites[nom]:6} boites")
-print(f"Part des tetes sans casque : {nb_boites['head'] / total_tetes:.1%}")
-print(f"Tetes par image (moyenne) : {total_tetes / nb_images:.1f}")
-print()
+for nom, nombre in boites.items():
+    print(f"{nom} : {nombre} boîtes")
 
-tres_petites = sum(1 for l in largeurs_tetes if l < 16)
-petites = sum(1 for l in largeurs_tetes if 16 <= l < 32)
-print(f"Tetes de moins de 16 pixels de large : {tres_petites / total_tetes:.1%}")
-print(f"Tetes de 16 a 32 pixels de large : {petites / total_tetes:.1%}")
-print()
-
-print("Tailles d'images les plus frequentes :")
-for taille, nombre in tailles_images.most_common(5):
-    print(" ", taille, ":", nombre)
+total_tetes = boites["head"] + boites["helmet"]
+if total_tetes > 0:
+    part_sans_casque = boites["head"] / total_tetes
+    print(f"Têtes sans casque : {part_sans_casque:.1%}")

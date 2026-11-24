@@ -1,35 +1,59 @@
 import csv
 import matplotlib.pyplot as plt
 
-with open("runs/detect/entrainement/results.csv") as fichier:
-    lignes = list(csv.DictReader(fichier))
 
-epoques = [int(l["epoch"]) for l in lignes]
-perte_entrainement = [float(l["train/box_loss"]) + float(l["train/cls_loss"]) + float(l["train/dfl_loss"]) for l in lignes]
-perte_validation = [float(l["val/box_loss"]) + float(l["val/cls_loss"]) + float(l["val/dfl_loss"]) for l in lignes]
-map50 = [float(l["metrics/mAP50(B)"]) for l in lignes]
-map50_95 = [float(l["metrics/mAP50-95(B)"]) for l in lignes]
-meilleure = epoques[map50_95.index(max(map50_95))]
+# 1. Lire les résultats de chaque époque
+epoques = []
+pertes_train = []
+pertes_val = []
+map50 = []
+map50_95 = []
 
-figure, (gauche, droite) = plt.subplots(1, 2, figsize=(12, 4.5))
+with open("runs/detect/entrainement/results.csv", newline="") as fichier:
+    for ligne in csv.DictReader(fichier):
+        epoques.append(int(ligne["epoch"]))
 
-gauche.plot(epoques, perte_entrainement, color="#2a78d6", label="Entraînement")
-gauche.plot(epoques, perte_validation, "--", color="#eb6834", label="Validation")
-gauche.axvline(meilleure, color="gray", linestyle=":", label=f"Meilleure époque ({meilleure})")
-gauche.set_title("Perte totale")
-gauche.set_xlabel("Époque")
-gauche.legend()
+        # La perte totale est la somme des trois pertes de YOLO.
+        perte_train = (
+            float(ligne["train/box_loss"])
+            + float(ligne["train/cls_loss"])
+            + float(ligne["train/dfl_loss"])
+        )
+        perte_val = (
+            float(ligne["val/box_loss"])
+            + float(ligne["val/cls_loss"])
+            + float(ligne["val/dfl_loss"])
+        )
 
-droite.plot(epoques, map50, color="#2a78d6", label="mAP@0,5")
-droite.plot(epoques, map50_95, "--", color="#eb6834", label="mAP@0,5:0,95")
-droite.axvline(meilleure, color="gray", linestyle=":")
-droite.set_title("Métriques sur la validation")
-droite.set_xlabel("Époque")
-droite.legend()
+        pertes_train.append(perte_train)
+        pertes_val.append(perte_val)
+        map50.append(float(ligne["metrics/mAP50(B)"]))
+        map50_95.append(float(ligne["metrics/mAP50-95(B)"]))
 
-plt.tight_layout()
-plt.savefig("runs/courbes_apprentissage.png", dpi=150)
-print("Epoques effectuees :", len(epoques))
-print("Meilleure epoque :", meilleure)
-print(f"Perte finale : entrainement {perte_entrainement[-1]:.2f}, validation {perte_validation[-1]:.2f}")
-print("Graphique enregistre : runs/courbes_apprentissage.png")
+
+# 2. Trouver l’époque qui a obtenu la meilleure mAP50-95
+meilleur_score = max(map50_95)
+position = map50_95.index(meilleur_score)
+meilleure_epoque = epoques[position]
+
+
+# 3. Tracer les deux graphiques côte à côte
+figure, (pertes, scores) = plt.subplots(1, 2, figsize=(12, 4))
+
+pertes.plot(epoques, pertes_train, label="Entraînement")
+pertes.plot(epoques, pertes_val, label="Validation")
+pertes.set_title("Perte totale")
+pertes.set_xlabel("Époque")
+pertes.legend()
+
+scores.plot(epoques, map50, label="mAP50")
+scores.plot(epoques, map50_95, label="mAP50-95")
+scores.axvline(meilleure_epoque, linestyle=":", label="Meilleure époque")
+scores.set_title("Scores de validation")
+scores.set_xlabel("Époque")
+scores.legend()
+
+figure.tight_layout()
+figure.savefig("runs/courbes_apprentissage.png")
+
+print("Meilleure époque :", meilleure_epoque)

@@ -3,25 +3,42 @@ import shutil
 from pathlib import Path
 
 source = Path("donnees/roboflow_v2")
-cible = Path("donnees/yolo")
-shutil.rmtree(cible, ignore_errors=True)
+destination = Path("donnees/yolo")
 
-with open("listes/corpus_roboflow.csv") as fichier:
-    lignes = list(csv.DictReader(fichier))
+# Repartir d'un dossier vide pour éviter de garder d'anciennes images
+if destination.exists():
+    shutil.rmtree(destination)
 
-for ligne in lignes:
-    image = source / ligne["origine"] / "images" / ligne["image"]
-    etiquette = source / ligne["origine"] / "labels" / (image.stem + ".txt")
-    dossier_images = cible / ligne["lot"] / "images"
-    dossier_labels = cible / ligne["lot"] / "labels"
-    dossier_images.mkdir(parents=True, exist_ok=True)
-    dossier_labels.mkdir(parents=True, exist_ok=True)
+# Créer les dossiers de chaque lot
+for lot in ["entrainement", "validation", "test"]:
+    (destination / lot / "images").mkdir(parents=True)
+    (destination / lot / "labels").mkdir()
 
-    shutil.copy(image, dossier_images)
-    boites = [b for b in etiquette.read_text().splitlines() if b.split()[0] in ("0", "1")]
-    (dossier_labels / etiquette.name).write_text("\n".join(boites))
+# Lire le CSV une ligne à la fois
+with open("listes/corpus_roboflow.csv", encoding="utf-8") as fichier:
+    for ligne in csv.DictReader(fichier):
+        origine = source / ligne["origine"]
+        lot = destination / ligne["lot"]
 
-config = f"""path: {cible.resolve().as_posix()}
+        # Copier la photo dans son lot
+        image = origine / "images" / ligne["image"]
+        shutil.copy(image, lot / "images")
+
+        # Pour photo.jpg, lire les annotations dans photo.txt
+        nom_label = image.stem + ".txt"
+        label_source = origine / "labels" / nom_label
+        label_destination = lot / "labels" / nom_label
+
+        boites = []
+        for annotation in label_source.read_text().splitlines():
+            champs = annotation.split()
+            if champs and champs[0] in ("0", "1"):
+                boites.append(annotation)
+
+        label_destination.write_text("\n".join(boites))
+
+# Indiquer à YOLO où trouver les images et comment nommer les classes
+config = f"""path: {destination.resolve().as_posix()}
 train: entrainement/images
 val: validation/images
 test: test/images
@@ -29,5 +46,5 @@ names:
   0: sans_casque
   1: avec_casque
 """
-(cible / "casques.yaml").write_text(config)
-print(len(lignes), "images copiees dans", cible)
+
+(destination / "casques.yaml").write_text(config)

@@ -1,5 +1,6 @@
 from ultralytics import YOLO
 
+# 1. Évaluer le modèle sur le lot de test
 modele = YOLO("runs/detect/entrainement/weights/best.pt")
 
 resultats = modele.val(
@@ -10,13 +11,28 @@ resultats = modele.val(
     exist_ok=True,
 )
 
-print()
-print("Resultats sur le test :")
-for i, numero in enumerate(resultats.box.ap_class_index):
-    precision, rappel, map50, map50_95 = resultats.box.class_result(i)
-    f1 = 2 * precision * rappel / (precision + rappel)
-    print(f"{resultats.names[numero]:12} precision {precision:.2f}  rappel {rappel:.2f}  "
-          f"F1 {f1:.2f}  mAP50 {map50:.2f}  mAP50-95 {map50_95:.2f}")
+# 2. Afficher les résultats de chaque classe
+metriques = resultats.box
 
-print(f"{'global':12} mAP50 {resultats.box.map50:.2f}  mAP50-95 {resultats.box.map:.2f}")
-print("Temps moyen par image (ms) :", {k: round(v, 1) for k, v in resultats.speed.items()})
+for position, numero_classe in enumerate(metriques.ap_class_index):
+    nom_classe = resultats.names[numero_classe]
+    precision, rappel, ap50, ap50_95 = metriques.class_result(position)
+
+    f1 = 0
+    if precision + rappel > 0:
+        f1 = 2 * precision * rappel / (precision + rappel)
+
+    print(f"\nClasse : {nom_classe}")
+    print(f"Précision : {precision:.2f}")
+    print(f"Rappel : {rappel:.2f}")
+    print(f"F1 : {f1:.2f}")
+    print(f"AP50 : {ap50:.2f}")
+    print(f"AP50-95 : {ap50_95:.2f}")
+
+# 3. Afficher les moyennes sur les classes
+print(f"\nmAP50 globale : {metriques.map50:.2f}")
+print(f"mAP50-95 globale : {metriques.map:.2f}")
+
+# 4. Afficher le temps moyen de chaque étape
+for etape, temps in resultats.speed.items():
+    print(f"{etape} : {temps:.1f} ms par image")
