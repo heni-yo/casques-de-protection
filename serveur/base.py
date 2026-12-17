@@ -1,13 +1,15 @@
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 dossier_serveur = Path(__file__).parent
-chemin_base = dossier_serveur / "donnees" / "casques.db"
+dossier_donnees = Path(os.environ.get("CASQUES_DONNEES", dossier_serveur / "donnees"))
+chemin_base = dossier_donnees / "casques.db"
 
 
 def connecter():
-    chemin_base.parent.mkdir(exist_ok=True)
+    dossier_donnees.mkdir(parents=True, exist_ok=True)
     connexion = sqlite3.connect(chemin_base, check_same_thread=False)
     connexion.row_factory = sqlite3.Row
     connexion.execute("PRAGMA foreign_keys = ON")
