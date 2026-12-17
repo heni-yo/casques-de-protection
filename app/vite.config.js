@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [react(), legacy()],
   test: {
     environment: 'jsdom',
-    setupFiles: './src/setupTests.ts',
+    setupFiles: './src/setupTests.js',
     // Playwright e2e specs live in e2e/.
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{js,jsx}'],
   },
 });

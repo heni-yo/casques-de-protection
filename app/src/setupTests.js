@@ -11,7 +11,7 @@ afterEach(() => {
 // jsdom doesn't implement matchMedia, which Ionic uses for platform and dark mode checks.
 window.matchMedia =
   window.matchMedia ||
-  function (query: string): MediaQueryList {
+  function (query) {
     return {
       matches: false,
       media: query,

@@ -1,22 +1,22 @@
 import { IonButton, IonContent, IonHeader, IonPage, IonTitle, IonToolbar } from '@ionic/react';
-import { Camera } from '@capacitor/camera';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const SERVEUR = 'http://localhost:8000';
 
-type Detection = { classe: string; score: number; boite: number[] };
-
-const Home: React.FC = () => {
+const Home = () => {
   const [photo, setPhoto] = useState('');
   const [message, setMessage] = useState('');
-  const [detections, setDetections] = useState<Detection[]>([]);
+  const [detections, setDetections] = useState([]);
   const [taille, setTaille] = useState({ largeur: 0, hauteur: 0 });
+  const champ = useRef(null);
 
-  const choisirPhoto = async () => {
-    const choix = await Camera.chooseFromGallery({ webUseInput: true });
-    setPhoto(choix.results[0].webPath ?? '');
-    setMessage('');
-    setDetections([]);
+  const afficherPhoto = (evenement) => {
+    const fichier = evenement.target.files?.[0];
+    if (fichier) {
+      setPhoto(URL.createObjectURL(fichier));
+      setMessage('');
+      setDetections([]);
+    }
   };
 
   const analyserPhoto = async () => {
@@ -30,7 +30,7 @@ const Home: React.FC = () => {
         setMessage("Le serveur n'a pas pu analyser la photo.");
         return;
       }
-      const resultat: Detection[] = await reponse.json();
+      const resultat = await reponse.json();
       setDetections(resultat);
       setMessage(`${resultat.length} tête(s) détectée(s). Résultat automatique, non validé par un humain.`);
     } catch {
@@ -48,7 +48,8 @@ const Home: React.FC = () => {
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
-        <IonButton onClick={choisirPhoto}>Choisir une photo</IonButton>
+        <input ref={champ} type="file" accept="image/*" capture="environment" hidden onChange={afficherPhoto} />
+        <IonButton onClick={() => champ.current?.click()}>Prendre une photo</IonButton>
         <IonButton onClick={analyserPhoto} disabled={!photo}>
           Analyser
         </IonButton>
@@ -65,7 +66,7 @@ const Home: React.FC = () => {
           <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
             <img
               src={photo}
-              alt="Photo choisie"
+              alt="Photo prise"
               style={{ display: 'block', maxWidth: '100%' }}
               onLoad={(e) =>
                 setTaille({ largeur: e.currentTarget.naturalWidth, hauteur: e.currentTarget.naturalHeight })
