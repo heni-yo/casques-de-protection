@@ -31,8 +31,5 @@ for position, numero_classe in enumerate(metriques.ap_class_index):
 
 # 3. Afficher les moyennes sur les classes
 print(f"\nmAP50 globale : {metriques.map50:.2f}")
-print(f"mAP50-95 globale : {metriques.map:.2f}")
+print(f"mAP50-95 globale : {metriques.map:.3f}")
 
-# 4. Afficher le temps moyen de chaque étape
-for etape, temps in resultats.speed.items():
-    print(f"{etape} : {temps:.1f} ms par image")

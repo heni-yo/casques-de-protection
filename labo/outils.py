@@ -6,49 +6,113 @@ SANS_CASQUE = 0
 
 
 def iou(a, b):
-    largeur = max(0, min(a[2], b[2]) - max(a[0], b[0]))
-    hauteur = max(0, min(a[3], b[3]) - max(a[1], b[1]))
-    commun = largeur * hauteur
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - commun
-    return commun / union
+    # Chaque boîte contient les coordonnées de ses quatre bords.
+    gauche_a, haut_a, droite_a, bas_a = a
+    gauche_b, haut_b, droite_b, bas_b = b
+
+    # Trouver les bords de la zone commune aux deux boîtes.
+    gauche = max(gauche_a, gauche_b)
+    haut = max(haut_a, haut_b)
+    droite = min(droite_a, droite_b)
+    bas = min(bas_a, bas_b)
+
+    if droite <= gauche or bas <= haut:
+        return 0.0
+
+    aire_commune = (droite - gauche) * (bas - haut)
+    aire_a = (droite_a - gauche_a) * (bas_a - haut_a)
+    aire_b = (droite_b - gauche_b) * (bas_b - haut_b)
+    aire_union = aire_a + aire_b - aire_commune
+
+    return aire_commune / aire_union
 
 
 def predire(lot):
-    images = sorted(Path(f"donnees/yolo/{lot}/images").glob("*.jpg"))
-    predictions = modele.predict([str(i) for i in images], conf=0.01, verbose=False)
+    dossier = Path("donnees/yolo") / lot
+    images = sorted((dossier / "images").glob("*.jpg"))
     resultats = []
-    for image, prediction in zip(images, predictions):
+
+    for image in images:
+        # YOLO renvoie une liste. Ici, on lui donne une seule photo.
+        prediction = modele.predict(str(image), conf=0.01, verbose=False)[0]
         hauteur, largeur = prediction.orig_shape
+
+        # Lire les vraies boîtes dans le fichier d'annotations.
         verites = []
-        etiquette = Path(f"donnees/yolo/{lot}/labels") / (image.stem + ".txt")
+        etiquette = dossier / "labels" / (image.stem + ".txt")
+
         for ligne in etiquette.read_text().splitlines():
             classe, x, y, l, h = map(float, ligne.split())
-            boite = [(x - l / 2) * largeur, (y - h / 2) * hauteur, (x + l / 2) * largeur, (y + h / 2) * hauteur]
+
+            gauche = (x - l / 2) * largeur
+            haut = (y - h / 2) * hauteur
+            droite = (x + l / 2) * largeur
+            bas = (y + h / 2) * hauteur
+
+            boite = [gauche, haut, droite, bas]
             verites.append((int(classe), boite))
+
+        # Récupérer les boîtes prédites par YOLO.
         detections = []
-        for classe, score, boite in zip(prediction.boxes.cls, prediction.boxes.conf, prediction.boxes.xyxy):
-            detections.append((int(classe), float(score), boite.tolist()))
-        resultats.append({"image": image.name, "verites": verites, "detections": detections})
+        for boite_predite in prediction.boxes:
+            classe = int(boite_predite.cls.item())
+            score = boite_predite.conf.item()
+            boite = boite_predite.xyxy[0].tolist()
+            detections.append((classe, score, boite))
+
+        resultats.append({
+            "image": image.name,
+            "verites": verites,
+            "detections": detections,
+        })
+
     return resultats
 
 
 def compter(resultat, seuil):
-    gardees = [d for d in resultat["detections"] if d[1] >= seuil]
-    alertes = sorted([d for d in gardees if d[0] == SANS_CASQUE], key=lambda d: -d[1])
-    vraies = [v[1] for v in resultat["verites"] if v[0] == SANS_CASQUE]
+    # Garder les détections assez confiantes.
+    gardees = []
+    alertes = []
 
-    trouvees = set()
-    for classe, score, boite in alertes:
-        meilleur_iou, numero = 0, None
-        for i, vraie in enumerate(vraies):
-            valeur = iou(boite, vraie)
-            if i not in trouvees and valeur > meilleur_iou:
-                meilleur_iou, numero = valeur, i
-        if meilleur_iou >= 0.5:
-            trouvees.add(numero)
+    for classe, score, boite in resultat["detections"]:
+        if score >= seuil:
+            gardees.append(boite)
+            if classe == SANS_CASQUE:
+                alertes.append((score, boite))
 
-    vp = len(trouvees)
+    # Examiner les alertes les plus confiantes en premier.
+    alertes.sort(key=lambda alerte: alerte[0], reverse=True)
+
+    # Récupérer les vraies têtes sans casque.
+    vraies_tetes = []
+    for classe, boite in resultat["verites"]:
+        if classe == SANS_CASQUE:
+            vraies_tetes.append(boite)
+
+    # Associer chaque alerte à une seule vraie tête.
+    tetes_trouvees = set()
+
+    for score, boite_predite in alertes:
+        meilleure_iou = 0
+        meilleure_tete = None
+
+        for numero, vraie_boite in enumerate(vraies_tetes):
+            if numero in tetes_trouvees:
+                continue
+
+            chevauchement = iou(boite_predite, vraie_boite)
+            if chevauchement > meilleure_iou:
+                meilleure_iou = chevauchement
+                meilleure_tete = numero
+
+        if meilleure_iou >= 0.5:
+            tetes_trouvees.add(meilleure_tete)
+
+    vp = len(tetes_trouvees)
     fp = len(alertes) - vp
-    fn = len(vraies) - vp
+    fn = len(vraies_tetes) - vp
+
+    # Ce dernier calcul compte les deux classes.
     ecart = abs(len(gardees) - len(resultat["verites"]))
+
     return vp, fp, fn, ecart
