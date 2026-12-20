@@ -1,9 +1,14 @@
 .venv/
 __pycache__/
 donnees/
-runs/
+/runs/**
+!/runs/detect/
+!/runs/detect/entrainement/
+!/runs/detect/entrainement/weights/
 *.pt
+!/runs/detect/entrainement/weights/best.pt
 *.zip
 *.pdf
 *.md
-.claude/
+!/README.md
+sauvegardes/

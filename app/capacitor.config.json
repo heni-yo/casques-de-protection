@@ -1,0 +1,12 @@
+{
+  "appId": "ca.projet.casques",
+  "appName": "Casques",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

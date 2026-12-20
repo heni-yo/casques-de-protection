@@ -1,23 +1,18 @@
-import getpass
-import sqlite3
-from serveur.base import connecter, maintenant, migrer
-from serveur.comptes import hacher_mot_de_passe
+from getpass import getpass
+from fastapi import HTTPException
+from serveur.base import connecter, initialiser_base
+from serveur.comptes import ajouter_compte
 
-migrer()
-nom = input("Nom de l'administrateur : ").strip()
-mot_de_passe = getpass.getpass("Mot de passe (8 caractères minimum, il ne s'affiche pas) : ")
+initialiser_base()
+nom = input("Nom de l'administrateur : ")
+mot_de_passe = getpass("Mot de passe fictif (enregistré en clair dans la base) : ")
 
-if not nom or len(mot_de_passe) < 8:
-    print("Nom vide ou mot de passe trop court : rien n'a été créé.")
-else:
-    connexion = connecter()
-    try:
-        connexion.execute(
-            "INSERT INTO utilisateur (nom, mot_de_passe, role, date_creation) VALUES (?, ?, 'administrateur', ?)",
-            (nom, hacher_mot_de_passe(mot_de_passe), maintenant()),
-        )
-        connexion.commit()
-        print("Administrateur créé :", nom)
-    except sqlite3.IntegrityError:
-        print("Ce nom existe déjà : rien n'a été créé.")
+connexion = connecter()
+try:
+    admin = ajouter_compte(connexion, nom, mot_de_passe, "administrateur")
+    connexion.commit()
+    print("Administrateur créé :", admin["nom"])
+except HTTPException as erreur:
+    print(erreur.detail)
+finally:
     connexion.close()
